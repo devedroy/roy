@@ -1,0 +1,6 @@
+---
+description: Guidance when editing reusable Roy skills, rules or workflows
+alwaysApply: false
+---
+
+When authoring content in `content/`, inspect neighboring examples and `AGENTS.md`. Keep canonical content tool-neutral where possible. Do not copy repository-development `.claude/` or `.cursor/` files into distributable packages. Check whether each adapter needs a mapping or explicit unsupported status.

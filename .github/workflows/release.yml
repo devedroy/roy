@@ -1,0 +1,198 @@
+name: Release
+
+# Publishes a GitHub Release for a version tag. The artifact layout below is a
+# contract that `roy upgrade` and install.sh depend on:
+#   roy-<tag>-<target>.tar.gz  containing  roy-<tag>-<target>/{roy,LICENSE,README.md}
+#   SHA256SUMS                 sha256sum lines for every tarball and install.sh
+#   install.sh                 with __ROY_REPO__ replaced by this repository
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Verify tag and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Check tag matches Cargo.toml version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Tag '$TAG' is not of the form vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          version=$(cargo metadata --no-deps --locked --format-version 1 \
+            | jq -r '.packages[] | select(.name == "roy") | .version')
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match Cargo.toml version $version (expected v$version)"
+            exit 1
+          fi
+          echo "Tag $TAG matches Cargo.toml version $version"
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Lint and test install.sh
+        run: |
+          sh -n install.sh
+          shellcheck install.sh tests/install_sh.sh
+          sh tests/install_sh.sh
+
+  build:
+    name: Build ${{ matrix.target }}
+    needs: verify
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-14
+            native: true
+          - target: x86_64-apple-darwin
+            os: macos-14
+            native: false # cross-compiled on the arm64 runner
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            native: true
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-24.04-arm
+            native: true
+    runs-on: ${{ matrix.os }}
+    env:
+      # Compiled into the binary (option_env!) so `roy upgrade` knows its source.
+      ROY_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Install musl tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      - name: Build
+        run: cargo build --release --locked --target "$TARGET"
+
+      - name: Package
+        env:
+          COPYFILE_DISABLE: '1' # no macOS AppleDouble files in the tarball
+        run: |
+          set -eu
+          name="roy-$TAG-$TARGET"
+          mkdir -p "dist/$name"
+          cp "target/$TARGET/release/roy" "dist/$name/roy"
+          chmod 755 "dist/$name/roy"
+          cp LICENSE README.md "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          tar -tzvf "dist/$name.tar.gz"
+          file "dist/$name/roy"
+
+      - name: Smoke test
+        if: matrix.native
+        run: |
+          set -eu
+          out=$("dist/roy-$TAG-$TARGET/roy" --version)
+          echo "$out"
+          if [ "$out" != "roy ${TAG#v}" ]; then
+            echo "::error::Unexpected --version output '$out' (expected 'roy ${TAG#v}')"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roy-${{ matrix.target }}
+          path: dist/roy-${{ github.ref_name }}-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: roy-*
+          path: dist
+          merge-multiple: true
+
+      - name: Prepare install.sh
+        run: |
+          set -eu
+          sed "s|__ROY_REPO__|$REPO|g" install.sh > dist/install.sh
+          chmod 755 dist/install.sh
+          if grep -q '__ROY_REPO__' dist/install.sh; then
+            echo "::error::install.sh still contains the __ROY_REPO__ placeholder"
+            exit 1
+          fi
+          grep -Fq "DEFAULT_REPO=\"$REPO\"" dist/install.sh
+          sh -n dist/install.sh
+
+      - name: Generate SHA256SUMS
+        working-directory: dist
+        run: |
+          set -eu
+          assets="roy-$TAG-aarch64-apple-darwin.tar.gz
+          roy-$TAG-x86_64-apple-darwin.tar.gz
+          roy-$TAG-x86_64-unknown-linux-musl.tar.gz
+          roy-$TAG-aarch64-unknown-linux-musl.tar.gz
+          install.sh"
+          for f in $assets; do
+            if [ ! -s "$f" ]; then
+              echo "::error::Missing release asset $f"
+              exit 1
+            fi
+          done
+          # shellcheck disable=SC2086 # word splitting of the asset list is intended
+          sha256sum $assets > SHA256SUMS
+          cat SHA256SUMS
+          sha256sum -c SHA256SUMS
+          [ "$(wc -l < SHA256SUMS)" -eq 5 ]
+
+      - name: Create GitHub Release
+        working-directory: dist
+        run: |
+          set -eu
+          gh release create "$TAG" \
+            --repo "$REPO" \
+            --title "Roy $TAG" \
+            --generate-notes \
+            --verify-tag \
+            "roy-$TAG-aarch64-apple-darwin.tar.gz" \
+            "roy-$TAG-x86_64-apple-darwin.tar.gz" \
+            "roy-$TAG-x86_64-unknown-linux-musl.tar.gz" \
+            "roy-$TAG-aarch64-unknown-linux-musl.tar.gz" \
+            SHA256SUMS \
+            install.sh

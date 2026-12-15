@@ -1,0 +1,6 @@
+id = "ios/debugging"
+category = "ios"
+type = "skill"
+name = "ios-debugging"
+version = "1.0.0"
+description = "Evidence-first iOS debugging: crash logs and symbolication, Xcode build errors, SwiftUI/UIKit state bugs, concurrency and main-actor issues. Use when debugging crashes, hangs, build failures or incorrect behavior in an iOS app."

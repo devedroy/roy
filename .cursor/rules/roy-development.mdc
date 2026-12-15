@@ -1,0 +1,6 @@
+---
+description: Roy CLI and content repository development guardrails
+alwaysApply: true
+---
+
+Follow `AGENTS.md` and `docs/DECISIONS.md` before changes. This repository's `.cursor/` and `.claude/` are development tooling, not distributable content. Reusable skills belong in `content/`; adapters belong in `adapters/`. Discover files before editing, preserve existing patterns, keep scope minimal, and never overwrite unmanaged user configuration. Do not claim placeholder CLI commands are implemented.

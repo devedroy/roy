@@ -1,0 +1,6 @@
+id = "ai/implementation-planning"
+category = "ai"
+type = "workflow"
+name = "implementation-planning"
+version = "1.0.0"
+description = "Produce an evidence-based implementation plan before writing code: clarify the request, explore the code, list assumptions, compare options, define verified steps and risks. Use before non-trivial changes or when asked for a plan."

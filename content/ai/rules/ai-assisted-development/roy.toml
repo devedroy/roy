@@ -1,0 +1,6 @@
+id = "ai/ai-assisted-development"
+category = "ai"
+type = "rule"
+name = "ai-assisted-development"
+version = "1.0.0"
+description = "Working rules for AI coding agents: verify before claiming, never invent APIs or paths, keep diffs small and reviewable, ask when ambiguous, run tests and report honestly."

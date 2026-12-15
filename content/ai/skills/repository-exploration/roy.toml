@@ -1,0 +1,6 @@
+id = "ai/repository-exploration"
+category = "ai"
+type = "skill"
+name = "repository-exploration"
+version = "1.0.0"
+description = "Explore an unfamiliar codebase without inventing paths or architecture. Use when asked how something works, where code lives, or before changing an unfamiliar area."

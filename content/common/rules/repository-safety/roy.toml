@@ -1,0 +1,6 @@
+id = "common/repository-safety"
+category = "common"
+type = "rule"
+name = "repository-safety"
+version = "1.0.0"
+description = "General repository safety: preserve conventions, scope changes, validate with tests."

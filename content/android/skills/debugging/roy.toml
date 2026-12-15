@@ -1,0 +1,6 @@
+id = "android/debugging"
+category = "android"
+type = "skill"
+name = "android-debugging"
+version = "1.0.0"
+description = "Investigate Android defects using repository evidence before proposing changes. Use when debugging crashes, ANRs, build failures or incorrect behavior in an Android app."

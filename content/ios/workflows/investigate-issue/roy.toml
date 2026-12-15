@@ -1,0 +1,6 @@
+id = "ios/investigate-issue"
+category = "ios"
+type = "workflow"
+name = "ios-investigate-issue"
+version = "1.0.0"
+description = "Step-by-step iOS issue investigation: reproduce, collect crash logs and console output, locate code, test hypotheses, propose a minimal fix and report. Use when asked to investigate an iOS bug, crash or hang."

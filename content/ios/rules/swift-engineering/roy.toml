@@ -1,0 +1,7 @@
+id = "ios/swift-engineering"
+category = "ios"
+type = "rule"
+name = "ios-swift-engineering"
+version = "1.0.0"
+description = "Swift engineering conventions: optionals, value types, Swift concurrency and @MainActor, access control, no force unwraps in production code, and testing."
+globs = ["**/*.swift"]

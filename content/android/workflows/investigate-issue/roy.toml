@@ -1,0 +1,6 @@
+id = "android/investigate-issue"
+category = "android"
+type = "workflow"
+name = "android-investigate-issue"
+version = "1.0.0"
+description = "Step-by-step Android issue investigation: reproduce, collect logcat and stack traces, locate code, test hypotheses, propose a minimal fix and report. Use when asked to investigate an Android bug, crash or ANR."

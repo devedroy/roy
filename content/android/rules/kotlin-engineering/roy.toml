@@ -1,0 +1,7 @@
+id = "android/kotlin-engineering"
+category = "android"
+type = "rule"
+name = "android-kotlin-engineering"
+version = "1.0.0"
+description = "Kotlin and Android engineering conventions: null safety, structured concurrency, lifecycle-aware state, immutability, resources, module boundaries and testing."
+globs = ["**/*.kt", "**/*.kts"]

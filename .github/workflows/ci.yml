@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Lint shell scripts
+        run: |
+          sh -n install.sh
+          sh -n tests/install_sh.sh
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck install.sh tests/install_sh.sh
+          else
+            echo "shellcheck not available on this runner; skipped"
+          fi
+
+      - name: Installer end-to-end test
+        run: sh tests/install_sh.sh
