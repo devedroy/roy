@@ -21,7 +21,14 @@ jobs:
     name: Verify tag and test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch SHA-256 repositories, so check out manually.
+      - name: Checkout
+        shell: bash
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth 1 --no-tags origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -85,7 +92,14 @@ jobs:
       TAG: ${{ github.ref_name }}
       TARGET: ${{ matrix.target }}
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch SHA-256 repositories, so check out manually.
+      - name: Checkout
+        shell: bash
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth 1 --no-tags origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -140,7 +154,14 @@ jobs:
       REPO: ${{ github.repository }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout cannot fetch SHA-256 repositories, so check out manually.
+      - name: Checkout
+        shell: bash
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          git fetch -q --depth 1 --no-tags origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
 
       - uses: actions/download-artifact@v4
         with:
