@@ -10,6 +10,7 @@ use crate::fsutil::{inspect, sha256_hex, Existing};
 use crate::install::{reconcile, Options, Report, Verb};
 use crate::registry::{self, Installation, Lock, Registry, Selection, ToolMode};
 use crate::tools::{self, Scope, Tool, ALL_TOOLS};
+use crate::ui;
 
 pub struct Ctx {
     pub lib: Library,
@@ -135,16 +136,20 @@ fn git_remote(root: &Path) -> Option<String> {
 // ---------------------------------------------------------------- add / init
 
 pub fn add(ctx: &Ctx, items: &[String]) -> CmdResult {
+    let step = ui::step("Loading selected content");
     for item in items {
         ctx.lib.resolve_item(item)?;
     }
+    step.done();
     let (mode, tools) = match &ctx.tools {
         Some(t) => (ToolMode::Explicit, t.clone()),
         None => {
+            let step = ui::step("Detecting AI tools");
             let detected = tools::detect(ctx.scope, &ctx.root);
             if detected.is_empty() {
                 return Err(no_tools_error(ctx.scope, &ctx.root));
             }
+            step.done();
             (ToolMode::Auto, detected)
         }
     };
@@ -176,6 +181,7 @@ pub fn add(ctx: &Ctx, items: &[String]) -> CmdResult {
     } else {
         Vec::new()
     };
+    let step = ui::step("Installing content");
     let report = reconcile(
         &ctx.lib,
         inst,
@@ -187,6 +193,7 @@ pub fn add(ctx: &Ctx, items: &[String]) -> CmdResult {
             dry_run: ctx.dry_run,
         },
     );
+    step.finish(report.error.is_none());
     if !ctx.dry_run && mode == ToolMode::Explicit {
         for t in &tools {
             if !detected_before.contains(t)
@@ -321,7 +328,9 @@ pub fn sync(ctx: &Ctx) -> CmdResult {
 fn sync_or_update(ctx: &Ctx, inst: &mut Installation, update: bool, sync: bool) -> Report {
     header(ctx, inst.scope, &inst.root);
     if sync {
+        let step = ui::step("Detecting AI tools");
         let added = expand_auto(inst, &ctx.tools);
+        step.done();
         if !added.is_empty() {
             println!("  newly detected tools: {}", tool_list(&added));
         }
@@ -338,7 +347,12 @@ fn sync_or_update(ctx: &Ctx, inst: &mut Installation, update: bool, sync: bool) 
             );
         }
     }
-    reconcile(
+    let step = ui::step(if update {
+        "Updating content"
+    } else {
+        "Synchronizing content"
+    });
+    let report = reconcile(
         &ctx.lib,
         inst,
         &Options {
@@ -348,7 +362,9 @@ fn sync_or_update(ctx: &Ctx, inst: &mut Installation, update: bool, sync: bool) 
             allow_undetected: Vec::new(),
             dry_run: ctx.dry_run,
         },
-    )
+    );
+    step.finish(report.error.is_none());
+    report
 }
 
 pub fn update(ctx: &Ctx, no_sync: bool, all: bool) -> CmdResult {
