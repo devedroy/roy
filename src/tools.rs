@@ -145,7 +145,7 @@ pub fn render(component: &Component, tool: Tool, scope: Scope) -> Result<Vec<Ren
             bytes: cursor_rule(component).into_bytes(),
         }]),
         (Kind::Rule, Tool::Codex) => Err(
-            "Codex has no native Markdown rule files (.codex/rules are command policies); add the rule to AGENTS.md manually if needed"
+            "Codex has no native Markdown rule files (.codex/rules are command policies); use roy codex-rules to preview an AGENTS.md block"
                 .into(),
         ),
     }

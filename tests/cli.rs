@@ -919,6 +919,84 @@ fn self_explanatory_code_rule_installs_in_native_rule_locations() {
 }
 
 #[test]
+fn codex_rules_preview_apply_and_remove_only_the_managed_block() {
+    let env = Env::new();
+    let rule = "common/self-explanatory-code";
+    let user = "# Project instructions\r\n\r\nKeep tests local.";
+    write(&env.path("AGENTS.md"), user);
+    let preview = env.ok(&["codex-rules", rule]);
+    assert!(preview.contains("# Self-explanatory code"), "{preview}");
+    assert_eq!(env.read("AGENTS.md"), user);
+    assert!(!env.config.exists());
+
+    env.ok(&["codex-rules", rule, "--apply", "--dry-run"]);
+    assert_eq!(env.read("AGENTS.md"), user);
+    env.ok(&["codex-rules", rule, "--apply"]);
+    let installed = env.read("AGENTS.md");
+    assert!(installed.starts_with(user));
+    assert_eq!(installed.matches("# Self-explanatory code").count(), 1);
+    assert!(!env.path(".codex/rules").exists());
+    env.ok(&["codex-rules", rule, "--apply"]);
+    assert_eq!(env.read("AGENTS.md"), installed);
+
+    env.ok(&["codex-rules", "common/repository-safety", "--apply"]);
+    let updated = env.read("AGENTS.md");
+    assert!(updated.starts_with(user));
+    assert!(updated.contains("# Repository safety"));
+    assert!(!updated.contains("# Self-explanatory code"));
+
+    let with_suffix = format!("{updated}\n## More project instructions\n");
+    write(&env.path("AGENTS.md"), &with_suffix);
+    let preview = env.ok(&["codex-rules", "--remove"]);
+    assert!(preview.contains("Would remove"), "{preview}");
+    assert_eq!(env.read("AGENTS.md"), with_suffix);
+    env.ok(&["codex-rules", "--remove", "--apply"]);
+    assert_eq!(
+        env.read("AGENTS.md"),
+        format!("{user}\n## More project instructions\n")
+    );
+}
+
+#[test]
+fn codex_rules_refuses_to_replace_or_remove_a_locally_edited_block() {
+    let env = Env::new();
+    env.ok(&["codex-rules", "common/self-explanatory-code", "--apply"]);
+    let edited = env
+        .read("AGENTS.md")
+        .replace("# Self-explanatory code", "# Our coding habits");
+    write(&env.path("AGENTS.md"), &edited);
+    let out = env.fail(&["codex-rules", "common", "--apply"]);
+    assert!(out.contains("modified or malformed"), "{out}");
+    let out = env.fail(&["codex-rules", "--remove", "--apply"]);
+    assert!(out.contains("modified or malformed"), "{out}");
+    assert_eq!(env.read("AGENTS.md"), edited);
+}
+
+#[test]
+fn codex_rules_blocks_an_override_or_symlink_and_leaves_the_target_unchanged() {
+    let env = Env::new();
+    write(&env.path("AGENTS.override.md"), "Override");
+    let out = env.fail(&["codex-rules", "common", "--apply"]);
+    assert!(out.contains("takes precedence"), "{out}");
+    assert!(!env.path("AGENTS.md").exists());
+    fs::remove_file(env.path("AGENTS.override.md")).unwrap();
+
+    write(&env.path("local-guidance.md"), "User-owned");
+    std::os::unix::fs::symlink(env.path("local-guidance.md"), env.path("AGENTS.md")).unwrap();
+    let out = env.fail(&["codex-rules", "common", "--apply"]);
+    assert!(out.contains("will not follow symlinks"), "{out}");
+    assert_eq!(env.read("local-guidance.md"), "User-owned");
+}
+
+#[test]
+fn codex_rules_does_not_expand_file_scoped_rules_to_the_whole_repository() {
+    let env = Env::new();
+    let out = env.fail(&["codex-rules", "android/kotlin-engineering", "--apply"]);
+    assert!(out.contains("file-scoped rules"), "{out}");
+    assert!(!env.path("AGENTS.md").exists());
+}
+
+#[test]
 fn invalid_content_library_is_reported() {
     let env = Env::new().with_fixture_content();
     write(
