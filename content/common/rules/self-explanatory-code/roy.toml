@@ -1,0 +1,6 @@
+id = "common/self-explanatory-code"
+category = "common"
+type = "rule"
+name = "self-explanatory-code"
+version = "1.0.0"
+description = "Write new code so names, structure, and tests explain it without comments."
