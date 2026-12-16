@@ -103,8 +103,8 @@ fn read_document(path: &Path) -> Result<(String, Option<fs::Permissions>), Strin
         Err(err) if err.kind() == ErrorKind::NotFound => Ok((String::new(), None)),
         Err(err) => Err(format!("reading {}: {err}", path.display())),
         Ok(meta) if meta.is_file() => {
-            let text =
-                fs::read_to_string(path).map_err(|err| format!("reading {}: {err}", path.display()))?;
+            let text = fs::read_to_string(path)
+                .map_err(|err| format!("reading {}: {err}", path.display()))?;
             Ok((text, Some(meta.permissions())))
         }
         Ok(_) => Err(format!(
