@@ -65,3 +65,14 @@ These resolve the open choices above for the first release; revisit deliberately
 - Platforms: macOS (arm64, x86_64) and Linux (x86_64, arm64, static musl). Windows is not supported yet. Release trust is SHA-256 checksums from the same GitHub Release (no signing yet).
 - Path safety: content paths must be plain relative segments; every destination must sit inside a tool container (`.claude/skills`, `.claude/rules`, `.cursor/skills`, `.cursor/rules`, `.agents/skills`). In project scope Roy refuses to write or delete through symlinked directories; global scope allows them (dotfile managers).
 - Tool directories created by an explicit `--tool` are recorded per installation and do not widen automatic selections.
+
+## Opt-in Codex instruction integration
+
+- Standard install and update commands still leave root instruction files untouched.
+- `roy codex-rules` previews a separate, project-only block in `AGENTS.md`. An
+  explicit `--apply` adds or replaces it; `--remove --apply` removes only the
+  intact block. The embedded checksum guards against accidental replacement of
+  local edits. Text outside the block stays byte-for-byte intact.
+- Only compatible repository-wide rules are included. We do not flatten
+  file-scoped rules, write Codex command-approval policies, or change a user's
+  Codex settings. The root block remains separate from normal installer ownership.

@@ -7,7 +7,7 @@ and Codex. It writes plain tool-native files (`.claude/skills/…`,
 registry, and never touches files it did not install.
 
 - No project-local `.roy/` directory, no symlinks, no submodules.
-- Existing `AGENTS.md`, `CLAUDE.md`, tool settings and custom skills are preserved.
+- Standard installs leave `AGENTS.md`, `CLAUDE.md`, tool settings and custom skills alone. Codex rule integration is an explicit opt-in.
 - Local edits to Roy-installed files are detected and never overwritten.
 - Users need no Rust, Cargo or Git: install a precompiled binary with `install.sh`.
 
@@ -121,6 +121,29 @@ roy add ios/debugging            # one component
 roy add android ios --tool cursor
 roy add common --dry-run         # preview only
 ```
+
+## Opt-in Codex rules
+
+Roy's normal install commands never change `AGENTS.md`. To apply a shared rule
+to new coding tasks in Codex, preview it from the target repository, then apply it:
+
+```sh
+roy codex-rules common/self-explanatory-code
+roy codex-rules common/self-explanatory-code --apply
+```
+
+Start a fresh Codex session after applying. This command keeps existing guidance
+byte-for-byte and appends one managed Markdown block. Repository-specific
+guidance takes precedence over the shared defaults. Pass a category (such as
+`common`) or individual rule IDs. The selection replaces the whole Roy block;
+repeat it to pull in rule updates after upgrading Roy. Normal `update` and
+`remove` do not manage this block.
+
+To remove it, preview with `roy codex-rules --remove`, then add `--apply`.
+Roy refuses to overwrite or remove an edited or malformed block. It skips
+file-scoped rules rather than turning them into repository-wide instructions.
+This is project-only, not a way to modify `~/.codex/AGENTS.md`. See the
+[Codex adapter](adapters/codex/README.md) for precedence and limits.
 
 ## Global installation
 
@@ -266,7 +289,7 @@ test asserts this.
   as `sh scripts/x.sh` in skill instructions.
 - Removing content also removes empty directories under `skills/` that match a
   Roy skill name, even if they existed (empty) before Roy installed it.
-- Codex rules and global Cursor rules are unsupported (see adapters/).
+- Codex rules require the explicit AGENTS.md integration; global Cursor rules are unsupported.
 - No Windows support; release trust is SHA-256 from the same release (no signing).
 
 ## Troubleshooting

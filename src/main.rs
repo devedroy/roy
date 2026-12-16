@@ -1,3 +1,4 @@
+mod codex_rules;
 mod commands;
 mod content;
 mod fsutil;
@@ -68,6 +69,18 @@ enum Command {
         #[arg(required = true)]
         items: Vec<String>,
     },
+    /// Preview an opt-in Codex rules block for the repository's AGENTS.md.
+    CodexRules {
+        /// Categories or rule IDs for the entire managed block.
+        #[arg(required_unless_present = "remove", conflicts_with = "remove")]
+        items: Vec<String>,
+        /// Write the previewed change instead of just showing it.
+        #[arg(long)]
+        apply: bool,
+        /// Remove the intact managed block instead of replacing it.
+        #[arg(long)]
+        remove: bool,
+    },
     /// Diagnose installation, registry and tool synchronization state.
     Doctor,
     /// Register existing Roy content that matches this Roy version exactly (e.g. after cloning).
@@ -102,6 +115,17 @@ fn run(cli: Cli) -> Result<i32, String> {
     if let Command::Upgrade { to } = &cli.command {
         return upgrade::run(to.as_deref(), cli.dry_run);
     }
+    if let Command::CodexRules {
+        items,
+        apply,
+        remove,
+    } = &cli.command
+    {
+        if cli.global || cli.tools.iter().any(|tool| *tool != Tool::Codex) {
+            return Err("codex-rules is only for project-level Codex instructions".into());
+        }
+        return codex_rules::run(&project_root()?, items, *apply && !cli.dry_run, *remove);
+    }
     let (scope, root) = if cli.global {
         let home = home_dir()?;
         (Scope::Global, home.canonicalize().unwrap_or(home))
@@ -127,7 +151,7 @@ fn run(cli: Cli) -> Result<i32, String> {
         Command::Remove { items } => commands::remove(&ctx, &items),
         Command::Doctor => commands::doctor(&ctx),
         Command::Adopt => commands::adopt(&ctx),
-        Command::Upgrade { .. } => unreachable!(),
+        Command::Upgrade { .. } | Command::CodexRules { .. } => unreachable!(),
     }
 }
 
