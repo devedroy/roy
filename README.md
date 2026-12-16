@@ -72,7 +72,13 @@ roy doctor            # check state
 | `roy upgrade` | Upgrade the `roy` binary from the latest verified GitHub Release (`--to v0.2.0` for a specific one). |
 
 Global flags (all commands): `--global`, `--tool claude|cursor|codex` (repeatable
-or comma-separated), `--dry-run`.
+or comma-separated), `--dry-run`, `--quiet`/`-q` (hide progress markers),
+`--no-animated` (markers without spinners).
+
+In an interactive terminal, `init`, `add`, `sync`, `update` and `upgrade` show
+progress markers and spinners on stderr. They are disabled when stdout or
+stderr is redirected or piped, when `TERM=dumb`, and with `--quiet`; `NO_COLOR`
+disables color. Redirected output is exactly the plain command output.
 
 ## Tool detection and selection
 

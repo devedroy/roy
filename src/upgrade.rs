@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::fsutil::sha256_hex;
+use crate::ui;
 
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
@@ -144,7 +145,12 @@ pub fn run(to: Option<&str>, dry_run: bool) -> Result<i32, String> {
                 format!("v{t}")
             }
         }
-        None => latest_tag(&repo, &tmp.0)?,
+        None => {
+            let step = ui::step("Checking latest release");
+            let tag = latest_tag(&repo, &tmp.0)?;
+            step.done();
+            tag
+        }
     };
     if !crate::content::is_version(&tag[1..]) {
         return Err(format!(
@@ -178,8 +184,11 @@ pub fn run(to: Option<&str>, dry_run: bool) -> Result<i32, String> {
 
     let archive = tmp.0.join(&asset);
     let sums_path = tmp.0.join("SHA256SUMS");
+    let step = ui::step("Downloading release");
     fetch(&format!("{base}/SHA256SUMS"), &sums_path)?;
     fetch(&format!("{base}/{asset}"), &archive)?;
+    step.done();
+    let step = ui::step("Verifying checksum");
     let sums = fs::read_to_string(&sums_path).map_err(|e| e.to_string())?;
     let expected = checksum_for(&sums, &asset)
         .ok_or_else(|| format!("SHA256SUMS has no entry for {asset}"))?;
@@ -189,8 +198,10 @@ pub fn run(to: Option<&str>, dry_run: bool) -> Result<i32, String> {
             "checksum mismatch for {asset} (expected {expected}, got {actual}); nothing was changed"
         ));
     }
+    step.done();
     println!("verified {asset} (sha256 {actual})");
 
+    let step = ui::step("Installing new binary");
     let unpack = tmp.0.join("unpack");
     fs::create_dir_all(&unpack).map_err(|e| e.to_string())?;
     let status = Command::new("tar")
@@ -252,6 +263,7 @@ pub fn run(to: Option<&str>, dry_run: bool) -> Result<i32, String> {
             exe.display()
         ))
     })?;
+    step.done();
     println!("Upgraded roy {CURRENT} -> {tag} at {}", exe.display());
     println!("Run `roy update --all` to apply new content to your installations.");
     Ok(0)

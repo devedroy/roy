@@ -5,11 +5,12 @@ mod fsutil;
 mod install;
 mod registry;
 mod tools;
+mod ui;
 mod upgrade;
 
 use std::path::{Path, PathBuf};
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 
 use crate::tools::{Scope, Tool};
 
@@ -17,6 +18,7 @@ use crate::tools::{Scope, Tool};
 #[command(
     name = "roy",
     version,
+    arg_required_else_help = true,
     about = "Install and manage reusable AI skills, rules and workflows for Claude Code, Cursor and Codex"
 )]
 struct Cli {
@@ -29,6 +31,12 @@ struct Cli {
     /// Show what would change without writing files or the registry.
     #[arg(long, global = true)]
     dry_run: bool,
+    /// Hide progress indicators and status markers; results and errors are still printed.
+    #[arg(long, short, global = true)]
+    quiet: bool,
+    /// Show status markers without animated spinners.
+    #[arg(long, global = true)]
+    no_animated: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -156,10 +164,42 @@ fn run(cli: Cli) -> Result<i32, String> {
 }
 
 fn main() {
-    let cli = Cli::parse();
-    let code = run(cli).unwrap_or_else(|e| {
-        eprintln!("error: {e}");
-        1
-    });
+    let width = console::Term::stdout()
+        .size_checked()
+        .or_else(|| console::Term::stderr().size_checked())
+        .map(|(_, columns)| usize::from(columns));
+    let matches = Cli::command()
+        .before_help(ui::banner::render(width, true))
+        .get_matches();
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit());
+    ui::init(ui::Settings::resolve(
+        &ui::Terminal::current(),
+        cli.quiet,
+        cli.no_animated,
+    ));
+    let progress = matches!(
+        cli.command,
+        Command::Init { .. }
+            | Command::Add { .. }
+            | Command::Sync
+            | Command::Update { .. }
+            | Command::Upgrade { .. }
+    );
+    let dry_run = cli.dry_run;
+    if progress {
+        ui::intro();
+    }
+    let code = match run(cli) {
+        Ok(code) => {
+            if progress && code == 0 {
+                ui::outro(dry_run);
+            }
+            code
+        }
+        Err(e) => {
+            ui::error(&e);
+            1
+        }
+    };
     std::process::exit(code);
 }

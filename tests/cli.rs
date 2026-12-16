@@ -1215,3 +1215,100 @@ fn content_missing_from_library_is_kept_not_pruned() {
     fs::rename(&saved, env.content().join("tools")).unwrap();
     assert!(env.ok(&["update"]).contains("up to date"));
 }
+
+// ------------------------------------------------------------ presentation
+
+const BANNER_TOP: &str = "  ██████╗  ██████╗ ██╗   ██╗";
+
+fn plain_roy(args: &[&str], env: &[(&str, &str)]) -> Output {
+    let mut cmd = Command::new(ROY);
+    cmd.args(args)
+        .env_remove("NO_COLOR")
+        .env_remove("CLICOLOR_FORCE");
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    cmd.output().unwrap()
+}
+
+#[test]
+fn help_shows_banner_with_package_version() {
+    for flag in ["--help", "-h"] {
+        let out = plain_roy(&[flag], &[]);
+        assert!(out.status.success());
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(stdout.starts_with(BANNER_TOP), "{stdout}");
+        assert!(stdout.contains("\n  One toolkit. Any repo.\n"));
+        assert!(stdout.contains(&format!("\n  v{}\n", env!("CARGO_PKG_VERSION"))));
+        assert!(stdout.contains("Usage: roy"));
+        assert!(!stdout.contains('\x1b'), "piped help must be plain");
+    }
+}
+
+#[test]
+fn bare_roy_shows_banner_and_usage_without_changing_exit_code() {
+    let out = plain_roy(&[], &[]);
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.starts_with(BANNER_TOP), "{stderr}");
+    assert!(stderr.contains("Usage: roy"));
+}
+
+#[test]
+fn version_and_subcommand_help_have_no_banner() {
+    let out = plain_roy(&["--version"], &[]);
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout),
+        format!("roy {}\n", env!("CARGO_PKG_VERSION"))
+    );
+    let out = plain_roy(&["add", "--help"], &[]);
+    assert!(!String::from_utf8_lossy(&out.stdout).contains('█'));
+}
+
+#[test]
+fn banner_gradient_only_when_color_is_allowed() {
+    let forced = plain_roy(&["--help"], &[("CLICOLOR_FORCE", "1")]);
+    let stdout = String::from_utf8_lossy(&forced.stdout);
+    assert!(stdout.contains("\x1b[38;5;51m██████╗"), "{stdout}");
+    assert!(stdout.contains("\x1b[38;5;135m╚═╝"));
+    let disabled = plain_roy(&["--help"], &[("CLICOLOR_FORCE", "1"), ("NO_COLOR", "1")]);
+    assert!(!String::from_utf8_lossy(&disabled.stdout).contains('\x1b'));
+}
+
+#[test]
+fn redirected_commands_print_plain_output_in_every_mode() {
+    let env = Env::new().with_fixture_content();
+    fs::create_dir_all(env.path(".claude")).unwrap();
+    let run = |args: &[&str]| {
+        let out = env.roy(args);
+        assert!(out.status.success(), "{args:?}");
+        assert!(out.stderr.is_empty(), "{args:?}");
+        let stdout = String::from_utf8_lossy(&out.stdout).to_string();
+        for marker in ["\x1b", "◇", "◆", "✓", "✗", "Detecting AI tools"] {
+            assert!(
+                !stdout.contains(marker),
+                "{args:?} printed {marker:?}:\n{stdout}"
+            );
+        }
+        stdout
+    };
+    run(&["add", "mobile", "--no-animated"]);
+    for cmd in [&["add", "mobile"][..], &["sync"], &["update"]] {
+        let baseline = run(cmd);
+        for flag in ["--quiet", "-q", "--no-animated"] {
+            let args: Vec<&str> = cmd.iter().copied().chain([flag]).collect();
+            assert_eq!(run(&args), baseline, "{args:?}");
+        }
+    }
+}
+
+#[test]
+fn redirected_errors_stay_plain() {
+    let env = Env::new();
+    let out = env.roy(&["add", "nope"]);
+    assert_eq!(out.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.starts_with("error: unknown category"), "{stderr}");
+    assert!(!stderr.contains('\x1b') && !stderr.contains('✗'));
+    assert!(out.stdout.is_empty());
+}
