@@ -1054,8 +1054,21 @@ fn installed_copy(env: &Env) -> PathBuf {
     bin
 }
 
+fn output_when_executable_is_ready(command: &mut Command) -> Output {
+    for _ in 0..5 {
+        match command.output() {
+            Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            result => return result.unwrap(),
+        }
+    }
+    command.output().unwrap()
+}
+
 fn run_upgrade(env: &Env, bin: &Path, release: &Path, extra: &[&str]) -> Output {
-    Command::new(bin)
+    let mut command = Command::new(bin);
+    command
         .arg("upgrade")
         .args(extra)
         .env("HOME", &env.home)
@@ -1068,9 +1081,8 @@ fn run_upgrade(env: &Env, bin: &Path, release: &Path, extra: &[&str]) -> Output 
         .env(
             "ROY_RELEASE_API_URL",
             format!("file://{}/latest.json", release.display()),
-        )
-        .output()
-        .unwrap()
+        );
+    output_when_executable_is_ready(&mut command)
 }
 
 #[test]
@@ -1090,7 +1102,7 @@ fn upgrade_replaces_binary_after_verifying_checksum() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    let version = Command::new(&bin).arg("--version").output().unwrap();
+    let version = output_when_executable_is_ready(Command::new(&bin).arg("--version"));
     assert_eq!(String::from_utf8_lossy(&version.stdout).trim(), "roy 9.9.9");
 }
 
