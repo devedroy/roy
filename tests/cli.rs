@@ -901,6 +901,24 @@ fn list_shows_available_and_installed_content() {
 }
 
 #[test]
+fn self_explanatory_code_rule_installs_in_native_rule_locations() {
+    let env = Env::new();
+    for dir in [".claude", ".cursor", ".codex"] {
+        fs::create_dir_all(env.path(dir)).unwrap();
+    }
+    let out = env.ok(&["add", "common/self-explanatory-code"]);
+    let claude = env.read(".claude/rules/self-explanatory-code.md");
+    let cursor = env.read(".cursor/rules/self-explanatory-code.mdc");
+    assert!(claude.contains("# Self-explanatory code"));
+    assert!(cursor.contains("# Self-explanatory code"));
+    assert!(
+        out.contains("skipped") && out.contains("Codex has no native Markdown rule files"),
+        "{out}"
+    );
+    assert!(!env.path("AGENTS.md").exists());
+}
+
+#[test]
 fn invalid_content_library_is_reported() {
     let env = Env::new().with_fixture_content();
     write(
