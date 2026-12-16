@@ -1,6 +1,6 @@
 [package]
 name = "roy"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Portable AI engineering content manager for Claude Code, Cursor and Codex"
 license = "MIT"
